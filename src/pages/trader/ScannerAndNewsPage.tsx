@@ -15,6 +15,8 @@ import {
   PageHeader,
   VerificationTag,
 } from '../../components/ui/Primitives';
+import { postJsonWithFallback } from '../../utils/apiBase';
+import { fallbackNewsSummary } from '../../utils/localAiFallback';
 
 type ScanPreset =
   | 'all'
@@ -100,27 +102,16 @@ export function ScannerAndNewsPage({ initialTab = 'scanner' }: { initialTab?: 's
     setLoadingNewsId(item.id);
     setNewsError(null);
     try {
-      const resp = await fetch('/api/v1/trader/news-summary', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(item),
-      });
-      const rawText = await resp.text();
-      let json: { analysis?: string; error?: string } = {};
-      try {
-        json = JSON.parse(rawText);
-      } catch {
-        setNewsError(`Summary service returned an unexpected response (HTTP ${resp.status}). Please retry.`);
-        return;
-      }
-      if (!resp.ok || !json.analysis) {
-        setNewsError(json.error || `Could not generate AI summary (HTTP ${resp.status}).`);
+      const res = await postJsonWithFallback<{ analysis?: string; error?: string }>(
+        '/api/v1/trader/news-summary',
+        item,
+        () => fallbackNewsSummary(item)
+      );
+      if (!res.ok || !res.data.analysis) {
+        setNewsError(res.ok ? 'Could not generate announcement summary.' : res.error);
       } else {
-        setAiSummaries((prev) => ({ ...prev, [item.id]: json.analysis! }));
+        setAiSummaries((prev) => ({ ...prev, [item.id]: res.data.analysis! }));
       }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Connection failed.';
-      setNewsError(`Unable to reach summary service (${msg}).`);
     } finally {
       setLoadingNewsId(null);
     }

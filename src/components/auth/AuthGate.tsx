@@ -15,7 +15,7 @@ export function AuthGate({
   title?: string;
   description?: string;
 }) {
-  const { user, loading } = useAuth();
+  const { user, loading, backendAvailable } = useAuth();
   const { navigate, notify } = useNexus();
   const [googleError, setGoogleError] = useState<string | null>(null);
 
@@ -37,6 +37,15 @@ export function AuthGate({
           <h2 className="font-display text-xl font-bold">{title}</h2>
           <p className="text-xs sm:text-sm text-white/80 leading-relaxed">{description}</p>
         </div>
+
+        {!backendAvailable && (
+          <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-950/60 border border-amber-700/70 text-xs text-amber-100 text-left leading-relaxed">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#F28C28]" />
+            <span>
+              Static Netlify preview detected: account sessions and SQLite storage require the Node.js backend (<code className="font-mono">server.ts</code>) or <code className="font-mono">VITE_API_BASE_URL</code>.
+            </span>
+          </div>
+        )}
 
         {googleError && (
           <div role="alert" className="flex items-start gap-2 p-3 rounded-xl bg-red-950/60 border border-red-800 text-xs text-red-100 text-left">

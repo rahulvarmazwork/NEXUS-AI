@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { apiUrl } from '../utils/apiBase';
 
 export type AppRole =
   | 'visitor'
@@ -53,6 +54,7 @@ export interface AuthConfig {
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
+  backendAvailable: boolean;
   authConfig: AuthConfig | null;
   currentSessionId: string | null;
   connectedProviders: ConnectedProvider[];
@@ -73,7 +75,7 @@ export async function apiFetch(url: string, init: RequestInit = {}) {
     headers.set('Content-Type', 'application/json');
   }
   headers.set('X-Requested-With', 'NEXUS-AI');
-  return fetch(url, {
+  return fetch(apiUrl(url), {
     ...init,
     credentials: 'include',
     headers,
@@ -83,6 +85,7 @@ export async function apiFetch(url: string, init: RequestInit = {}) {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [backendAvailable, setBackendAvailable] = useState(true);
   const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
   const [connectedProviders, setConnectedProviders] = useState<ConnectedProvider[]>([]);
@@ -91,12 +94,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshConfig = useCallback(async () => {
     try {
       const resp = await apiFetch('/api/auth/config');
-      if (resp.ok) {
+      const contentType = resp.headers.get('content-type') || '';
+      if (resp.ok && contentType.includes('application/json')) {
         const data = (await resp.json()) as AuthConfig;
         setAuthConfig(data);
+        setBackendAvailable(true);
+      } else {
+        setBackendAvailable(false);
       }
     } catch {
-      /* ignore transient config fetch errors */
+      setBackendAvailable(false);
     }
   }, []);
 
@@ -211,6 +218,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         user,
         loading,
+        backendAvailable,
         authConfig,
         currentSessionId,
         connectedProviders,

@@ -15,6 +15,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { apiFetch, useAuth } from '../context/AuthContext';
+import { apiUrl } from '../utils/apiBase';
 import { useNexus } from '../context/NexusContext';
 import { PageHeader } from '../components/ui/Primitives';
 
@@ -271,7 +272,7 @@ export function WorkspacePage() {
                     </td>
                     <td className="py-2.5 px-3 font-mono text-[11px] text-slate-500">{d.sha256Hash.slice(0, 12)}…</td>
                     <td className="py-2.5 px-3 text-right space-x-2 whitespace-nowrap">
-                      <a href={`/api/workspace/documents/${d.id}/download`} className="inline-flex items-center gap-1 text-[#0F5C45] font-medium hover:underline">
+                      <a href={apiUrl(`/api/workspace/documents/${d.id}/download`)} className="inline-flex items-center gap-1 text-[#0F5C45] font-medium hover:underline">
                         <Download className="w-3.5 h-3.5" /> Download
                       </a>
                       <button type="button" onClick={() => handleDeleteDoc(d.id)} className="text-slate-400 hover:text-[#B91C1C] cursor-pointer"><Trash2 className="w-3.5 h-3.5 inline" /></button>

@@ -26,6 +26,7 @@ function AuthShell({
   children: React.ReactNode;
 }) {
   const { navigate } = useNexus();
+  const { backendAvailable } = useAuth();
   return (
     <div className="min-h-screen nexus-hero-gradient text-white flex flex-col justify-between p-4 sm:p-6">
       <div className="flex items-center justify-between max-w-5xl w-full mx-auto">
@@ -55,6 +56,14 @@ function AuthShell({
           <h1 className="font-display text-2xl font-bold tracking-tight text-white">{title}</h1>
           <p className="text-xs sm:text-sm text-white/75 leading-relaxed">{subtitle}</p>
         </div>
+        {!backendAvailable && (
+          <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-950/60 border border-amber-700/70 text-xs text-amber-100 leading-relaxed">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#F28C28]" />
+            <span>
+              Static Netlify preview detected: account login, registration, and SQLite sessions require running the Node.js backend (<code className="font-mono">server.ts</code>) or setting <code className="font-mono">VITE_API_BASE_URL</code>. Explore all intelligence dashboards without signing in.
+            </span>
+          </div>
+        )}
         {children}
       </div>
 

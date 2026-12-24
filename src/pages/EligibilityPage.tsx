@@ -8,6 +8,8 @@ import {
   PageHeader,
   StatusLabel,
 } from '../components/ui/Primitives';
+import { postJsonWithFallback } from '../utils/apiBase';
+import { fallbackEligibilityReview } from '../utils/localAiFallback';
 
 interface ClauseCheckResult {
   clauseId: string;
@@ -145,33 +147,22 @@ export function EligibilityPage({ initialTenderId }: { initialTenderId?: string 
     setAiLoading(true);
     setAiError(null);
     try {
-      const resp = await fetch('/api/v1/eligibility/review', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const res = await postJsonWithFallback<{ summary?: string; error?: string }>(
+        '/api/v1/eligibility/review',
+        {
           tenderTitle: tender.title,
           authority: tender.authority,
           profile: businessProfile,
           clauseResults: results,
-        }),
-      });
-      const rawText = await resp.text();
-      let json: { summary?: string; error?: string } = {};
-      try {
-        json = JSON.parse(rawText);
-      } catch {
-        setAiError(`Review service returned an unexpected response (HTTP ${resp.status}). Please retry.`);
-        return;
-      }
-      if (!resp.ok || !json.summary) {
-        setAiError(json.error || `Could not generate AI readiness note (HTTP ${resp.status}).`);
+        },
+        () => fallbackEligibilityReview(tender.title, tender.authority, results)
+      );
+      if (!res.ok || !res.data.summary) {
+        setAiError(res.ok ? 'Could not generate readiness note.' : res.error);
       } else {
-        setAiSummary(json.summary);
+        setAiSummary(res.data.summary);
         logAction('ELIGIBILITY_AI_REVIEW', 'tender', tender.id, 'Generated AI bid-readiness note');
       }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Connection failed.';
-      setAiError(`Unable to reach review endpoint (${msg}).`);
     } finally {
       setAiLoading(false);
     }

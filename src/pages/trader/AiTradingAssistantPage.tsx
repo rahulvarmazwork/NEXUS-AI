@@ -10,6 +10,8 @@ import {
 import { calcEma, calcRsi, calcSupportResistance } from '../../utils/technicals';
 import { DataNoticeBar, PageHeader, VerificationTag } from '../../components/ui/Primitives';
 import { ProcessingBar, TypingIndicator } from '../../components/ui/MotionPrimitives';
+import { postJsonWithFallback } from '../../utils/apiBase';
+import { fallbackTraderAnalysis } from '../../utils/localAiFallback';
 
 interface AssistantAnswer {
   summary: string;
@@ -108,32 +110,21 @@ export function AiTradingAssistantPage({ initialSymbol }: { initialSymbol?: stri
     if (preset) setQuestion(preset);
 
     try {
-      const resp = await fetch('/api/v1/trader/ask', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const res = await postJsonWithFallback<{ data?: AssistantAnswer; error?: string }>(
+        '/api/v1/trader/ask',
+        {
           question: q,
           primaryContext: primaryCtx,
           compareContext: compareCtx,
-        }),
-      });
-      const rawText = await resp.text();
-      let json: { data?: AssistantAnswer; error?: string } = {};
-      try {
-        json = JSON.parse(rawText);
-      } catch {
-        setError(`Assistant service returned an unexpected response (HTTP ${resp.status}). Please retry.`);
-        return;
-      }
-      if (!resp.ok || !json.data) {
-        setError(json.error || `Assistant request failed (HTTP ${resp.status}).`);
+        },
+        () => fallbackTraderAnalysis(q, primaryCtx, compareCtx) as { data: AssistantAnswer }
+      );
+      if (!res.ok || !res.data.data) {
+        setError(res.ok ? 'Assistant returned empty output.' : res.error);
       } else {
-        setAnswer(json.data);
+        setAnswer(res.data.data);
         setAnsweredLabel(compareSymbol !== 'None' ? `${primarySymbol} vs ${compareSymbol}` : primarySymbol);
       }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Connection failed.';
-      setError(`Unable to reach NEXUS AI Trading Assistant (${msg}). Please retry.`);
     } finally {
       setLoading(false);
     }

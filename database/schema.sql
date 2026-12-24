@@ -154,7 +154,7 @@ CREATE TABLE IF NOT EXISTS user_workspaces (
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS portfolio_holdings (
   id SERIAL PRIMARY KEY,
-  user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
   symbol TEXT NOT NULL,
   qty INTEGER NOT NULL CHECK (qty > 0),
   avg_price DOUBLE PRECISION NOT NULL CHECK (avg_price >= 0),
@@ -167,7 +167,7 @@ CREATE INDEX IF NOT EXISTS idx_portfolio_holdings_user ON portfolio_holdings (us
 
 CREATE TABLE IF NOT EXISTS trade_journal_entries (
   id SERIAL PRIMARY KEY,
-  user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
   trade_date TEXT NOT NULL,
   symbol TEXT NOT NULL,
   direction TEXT NOT NULL CHECK (direction IN ('Long', 'Short')),
@@ -188,7 +188,7 @@ CREATE INDEX IF NOT EXISTS idx_trade_journal_user_date ON trade_journal_entries 
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS audit_logs (
   id SERIAL PRIMARY KEY,
-  user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
   actor TEXT NOT NULL,
   role TEXT NOT NULL,
   action TEXT NOT NULL,

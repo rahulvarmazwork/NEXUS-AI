@@ -4,6 +4,8 @@ import { SAMPLE_TENDER_DOCS } from '../data/mockDatabase';
 import { useNexus } from '../context/NexusContext';
 import { DataNoticeBar, ExternalPortalLink, PageHeader } from '../components/ui/Primitives';
 import { ProcessingBar, TypingIndicator } from '../components/ui/MotionPrimitives';
+import { postJsonWithFallback } from '../utils/apiBase';
+import { fallbackAnswerTenderQuestion, fallbackExtractTender } from '../utils/localAiFallback';
 
 interface ExtractedTenderData {
   tender_external_id?: string | null;
@@ -107,34 +109,32 @@ export function DocumentAssistantPage() {
     setExtracting(true);
     setExtractError(null);
     try {
-      const resp = await fetch('/api/v1/documents/analyze', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      if (!documentText.trim() && pdfBase64) {
+        setExtractError('Binary PDF OCR is not run via paid cloud APIs in zero-cost mode. Paste extracted text or upload a .txt/.md notice.');
+        return;
+      }
+      const res = await postJsonWithFallback<{ data?: ExtractedTenderData; error?: string }>(
+        '/api/v1/documents/analyze',
+        {
           fileName,
           documentText: pdfBase64 ? undefined : documentText,
           pdfBase64: pdfBase64 || undefined,
           mimeType: mimeType || undefined,
-        }),
-      });
-      const rawText = await resp.text();
-      let json: { data?: ExtractedTenderData; error?: string } = {};
-      try {
-        json = JSON.parse(rawText);
-      } catch {
-        setExtractError(`Extraction service returned an unexpected response (HTTP ${resp.status}). Please retry.`);
-        return;
-      }
-      if (!resp.ok || !json.data) {
-        setExtractError(json.error || `Document analysis failed (HTTP ${resp.status}).`);
+        },
+        () => fallbackExtractTender(documentText) as { data: ExtractedTenderData }
+      );
+      if (!res.ok || !res.data.data) {
+        setExtractError(res.ok ? 'Document analysis returned empty output.' : res.error);
       } else {
-        setExtracted(json.data);
-        logAction('DOCUMENT_EXTRACTED', 'document', fileName, `Extracted ${json.data.clauses?.length || 0} clauses and ${json.data.items?.length || 0} BOQ items`);
-        notify('Structured extraction complete');
+        setExtracted(res.data.data);
+        logAction(
+          'DOCUMENT_EXTRACTED',
+          'document',
+          fileName,
+          `Extracted ${res.data.data.clauses?.length || 0} clauses and ${res.data.data.items?.length || 0} BOQ items${res.demoFallback ? ' (Static Demo Mode)' : ''}`
+        );
+        notify(res.demoFallback ? 'Extraction complete (Static Demo Mode)' : 'Structured extraction complete');
       }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Connection failed.';
-      setExtractError(`Unable to reach extraction service (${msg}).`);
     } finally {
       setExtracting(false);
     }
@@ -154,46 +154,39 @@ export function DocumentAssistantPage() {
     if (!presetQuestion) setQuestion('');
 
     try {
-      const resp = await fetch('/api/v1/assistant/query', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      if (!documentText.trim() && pdfBase64) {
+        setQaError('Binary PDF OCR requires local text extraction in zero-cost mode. Load a .txt sample or paste excerpt text.');
+        return;
+      }
+      const res = await postJsonWithFallback<{
+        data?: { answer: string; found_in_document: boolean; citations?: { location: string; quote: string }[]; caveat?: string };
+        error?: string;
+      }>(
+        '/api/v1/assistant/query',
+        {
           question: q,
           fileName,
           documentText: pdfBase64 ? undefined : documentText,
           pdfBase64: pdfBase64 || undefined,
           mimeType: mimeType || undefined,
-        }),
-      });
-      const rawText = await resp.text();
-      let json: {
-        data?: { answer: string; found_in_document: boolean; citations?: { location: string; quote: string }[]; caveat?: string };
-        error?: string;
-      } = {};
-      try {
-        json = JSON.parse(rawText);
-      } catch {
-        setQaError(`Document assistant returned an unexpected response (HTTP ${resp.status}). Please retry.`);
-        return;
-      }
-      if (!resp.ok || !json.data) {
-        setQaError(json.error || `Assistant query failed (HTTP ${resp.status}).`);
+        },
+        () => fallbackAnswerTenderQuestion(q, documentText)
+      );
+      if (!res.ok || !res.data.data) {
+        setQaError(res.ok ? 'Assistant returned empty output.' : res.error);
       } else {
         setQaHistory((prev) => [
           ...prev,
           {
             question: q,
-            answer: json.data!.answer,
-            foundInDocument: json.data!.found_in_document,
-            citations: json.data!.citations || [],
-            caveat: json.data!.caveat || '',
+            answer: res.data.data!.answer,
+            foundInDocument: res.data.data!.found_in_document,
+            citations: res.data.data!.citations || [],
+            caveat: res.data.data!.caveat || '',
           },
         ]);
         logAction('ASSISTANT_QUERY', 'document', fileName, `Question: ${q.slice(0, 60)}`);
       }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Connection failed.';
-      setQaError(`Unable to reach document assistant (${msg}).`);
     } finally {
       setAsking(false);
     }
