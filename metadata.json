@@ -1,0 +1,6 @@
+{
+  "name": "NEXUS AI",
+  "description": "Government project, procurement tender, supplier network, and listed-company intelligence platform with evidence-linked AI document analysis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

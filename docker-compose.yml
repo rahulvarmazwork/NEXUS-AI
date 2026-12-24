@@ -1,0 +1,37 @@
+# NEXUS AI — ₹0 Local Development Infrastructure
+# Starts ONLY local free open-source containers. No cloud resources, no billing.
+#
+# Usage:
+#   Database only:             docker compose up -d postgres
+#   Database + Local Ollama:   docker compose --profile ai up -d
+#   Pull a free local AI model: docker exec -it nexus-ollama ollama pull llama3.2:3b
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: nexus-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PGDATABASE:-nexus_ai}
+      POSTGRES_USER: ${PGUSER:-nexus_dev}
+      POSTGRES_PASSWORD: ${PGPASSWORD:-change_me_local_only}
+    ports:
+      - "5432:5432"
+    volumes:
+      - nexus_pgdata:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+
+  # Optional local LLM server (CPU or GPU). Runs 100% offline with ₹0 API cost.
+  ollama:
+    image: ollama/ollama:latest
+    container_name: nexus-ollama
+    profiles: ["ai"]
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - nexus_ollama_models:/root/.ollama
+
+volumes:
+  nexus_pgdata:
+  nexus_ollama_models:

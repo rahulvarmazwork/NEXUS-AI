@@ -1,0 +1,389 @@
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Geist", system-ui, sans-serif;
+  --font-sans: "Geist", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* NEXUS AI Brand System */
+  --color-emerald-primary: #0F5C45;
+  --color-emerald-deep: #0B4635;
+  --color-emerald-active: #19785C;
+  --color-emerald-light: #E7F1EC;
+  --color-tangerine: #F28C28;
+  --color-tangerine-hover: #DF7B1B;
+  --color-navy-dark: #14213D;
+  --color-surface-bg: #F5F7F6;
+  --color-surface-border: #E3EAE6;
+  --color-text-main: #172B25;
+  --color-text-secondary: #64748B;
+
+  /* Compatibility tokens */
+  --color-nexus-bg: #F5F7F6;
+  --color-nexus-navy: #14213D;
+  --color-nexus-navy-soft: #172B25;
+  --color-nexus-blue: #0F5C45;
+  --color-nexus-blue-hover: #0B4635;
+  --color-nexus-teal: #0F5C45;
+  --color-nexus-amber: #C96B12;
+  --color-nexus-red: #B91C1C;
+  --color-nexus-line: #E3EAE6;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: #F5F7F6;
+    color: #172B25;
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    color: #14213D;
+  }
+
+  :focus-visible {
+    outline: 2px solid #F28C28;
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.nexus-hero-gradient {
+  background: linear-gradient(135deg, #0B4635 0%, #0F5C45 55%, #167357 100%);
+}
+
+.nexus-soft-emerald {
+  background: linear-gradient(180deg, #E7F1EC 0%, #F5F7F6 100%);
+}
+
+/* ==========================================================================
+   NEXUS AI Enterprise Motion System (GPU-composited transform & opacity)
+   ========================================================================== */
+
+:root {
+  --nx-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --nx-ease-std: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes nxFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes nxFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes nxModalIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes nxDropdownIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes nxSlideLeftIn {
+  from {
+    opacity: 0.92;
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes nxSlideRightIn {
+  from {
+    opacity: 0.92;
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes nxBadgePop {
+  from {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes nxTypingBounce {
+  0%, 80%, 100% {
+    opacity: 0.35;
+    transform: translate3d(0, 0, 0) scale(0.85);
+  }
+  40% {
+    opacity: 1;
+    transform: translate3d(0, -3px, 0) scale(1);
+  }
+}
+
+@keyframes nxShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes nxProgressSlide {
+  0% {
+    transform: translate3d(-100%, 0, 0) scaleX(0.45);
+  }
+  50% {
+    transform: translate3d(35%, 0, 0) scaleX(0.65);
+  }
+  100% {
+    transform: translate3d(180%, 0, 0) scaleX(0.4);
+  }
+}
+
+@keyframes nxScanBeam {
+  0% {
+    transform: translate3d(-110%, 0, 0);
+  }
+  100% {
+    transform: translate3d(260%, 0, 0);
+  }
+}
+
+@keyframes nxRadarPulse {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.7;
+  }
+  70% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+.nx-page-enter {
+  animation: nxFadeUp 260ms var(--nx-ease) both;
+}
+
+.nx-stagger-item {
+  opacity: 0;
+  animation: nxFadeUp 320ms var(--nx-ease) forwards;
+  animation-delay: calc(var(--nx-i, 0) * 45ms);
+}
+
+.nx-reveal {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  transition: opacity 420ms var(--nx-ease), transform 420ms var(--nx-ease);
+}
+
+.nx-reveal-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.nx-backdrop-in {
+  animation: nxFadeIn 180ms ease-out both;
+}
+
+.nx-modal-in {
+  animation: nxModalIn 240ms var(--nx-ease) both;
+}
+
+.nx-dropdown-in {
+  transform-origin: top right;
+  animation: nxDropdownIn 160ms var(--nx-ease-std) both;
+}
+
+.nx-alert-in {
+  animation: nxFadeUp 200ms var(--nx-ease) both;
+}
+
+.nx-drawer-left {
+  animation: nxSlideLeftIn 240ms var(--nx-ease) both;
+}
+
+.nx-drawer-right {
+  animation: nxSlideRightIn 240ms var(--nx-ease) both;
+}
+
+.nx-badge-pop {
+  animation: nxBadgePop 200ms var(--nx-ease) both;
+}
+
+.nx-card {
+  transition:
+    transform 190ms var(--nx-ease-std),
+    box-shadow 190ms var(--nx-ease-std),
+    border-color 190ms var(--nx-ease-std);
+}
+
+.nx-card:hover {
+  transform: translate3d(0, -2px, 0);
+  box-shadow: 0 12px 28px -8px rgba(15, 92, 69, 0.08), 0 4px 10px -4px rgba(20, 33, 61, 0.05);
+  border-color: rgba(15, 92, 69, 0.35);
+}
+
+.nx-btn {
+  transition:
+    transform 160ms var(--nx-ease-std),
+    background-color 160ms var(--nx-ease-std),
+    border-color 160ms var(--nx-ease-std),
+    color 160ms var(--nx-ease-std),
+    box-shadow 160ms var(--nx-ease-std);
+}
+
+.nx-btn:hover:not(:disabled) {
+  transform: scale(1.015);
+}
+
+.nx-btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.nx-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.nx-skeleton {
+  background: linear-gradient(90deg, #E7F1EC 25%, #F2F7F4 50%, #E7F1EC 75%);
+  background-size: 200% 100%;
+  animation: nxShimmer 1.4s ease-in-out infinite;
+}
+
+.nx-typing-dot {
+  animation: nxTypingBounce 1.2s ease-in-out infinite;
+}
+
+.nx-progress-bar {
+  position: relative;
+  overflow: hidden;
+  background-color: #E7F1EC;
+}
+
+.nx-progress-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  background: linear-gradient(90deg, #0F5C45 0%, #19785C 65%, #F28C28 100%);
+  border-radius: 999px;
+  animation: nxProgressSlide 1.35s var(--nx-ease) infinite;
+}
+
+.nx-scan-strip {
+  position: relative;
+  overflow: hidden;
+}
+
+.nx-scan-beam {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 38%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(15, 92, 69, 0) 0%,
+    rgba(15, 92, 69, 0.08) 45%,
+    rgba(242, 140, 40, 0.14) 55%,
+    rgba(15, 92, 69, 0) 100%
+  );
+  animation: nxScanBeam 3.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.nx-scan-beam-paused {
+  animation-play-state: paused;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.nx-radar-ring {
+  animation: nxRadarPulse 2s ease-out infinite;
+}
+
+.nx-risk-fill {
+  transform-origin: left center;
+  transition: transform 680ms var(--nx-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .nx-stagger-item,
+  .nx-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* Crisp custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #C6D3CC;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #9BB0A5;
+}
