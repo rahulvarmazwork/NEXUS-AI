@@ -435,7 +435,7 @@ async function startServer() {
       if (!documentText?.trim() && pdfBase64) {
         res.status(422).json({
           error:
-            'Binary PDF OCR is not run via paid cloud APIs in zero-cost mode. Extract text locally using PyMuPDF/Tesseract (see ZERO_COST_MIGRATION.md) or paste the notice text / upload a .txt/.md file.',
+            'Binary PDF OCR is not run via paid cloud APIs in zero-cost mode. Extract text locally using PyMuPDF/Tesseract or paste the notice text / upload a .txt/.md file.',
         });
         return;
       }
