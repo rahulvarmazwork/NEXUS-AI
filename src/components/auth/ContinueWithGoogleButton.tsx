@@ -16,7 +16,7 @@ export function ContinueWithGoogleButton({
   onResult?: (ok: boolean, error?: string) => void;
   className?: string;
 }) {
-  const { authConfig, openGoogleOAuthPopup } = useAuth();
+  const { authConfig, backendAvailable, openGoogleOAuthPopup } = useAuth();
   const [busy, setBusy] = useState(false);
 
   const handleClick = async () => {
@@ -50,10 +50,17 @@ export function ContinueWithGoogleButton({
         )}
         <span>{busy ? 'Opening Google Sign-In…' : label}</span>
       </button>
-      {authConfig && !authConfig.googleConfigured && (
+      {!backendAvailable ? (
         <p className={`text-[11px] text-center ${variant === 'bordered' ? 'text-[#64748B]' : 'text-white/75'}`}>
-          Google sign-in requires connecting your Google client keys in Settings &gt; Secrets.
+          Requires connecting the Node.js auth backend (<code className="font-mono">VITE_API_BASE_URL</code>).
         </p>
+      ) : (
+        authConfig &&
+        !authConfig.googleConfigured && (
+          <p className={`text-[11px] text-center ${variant === 'bordered' ? 'text-[#64748B]' : 'text-white/75'}`}>
+            Google sign-in requires connecting your Google client keys in Settings &gt; Secrets.
+          </p>
+        )
       )}
     </div>
   );

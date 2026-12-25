@@ -6,6 +6,7 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { getDb } from './server/db.ts';
 import { mountAuthRoutes } from './server/authRoutes.ts';
+import { getAllowedCorsOrigins } from './server/oauthHelpers.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -376,10 +377,23 @@ async function startServer() {
   getDb(); // Initialize zero-cost local SQLite auth & workspace database
   const app = express();
   app.set('trust proxy', 1);
-  app.use((_req, res, next) => {
+  app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+
+    const origin = typeof req.headers.origin === 'string' ? req.headers.origin : '';
+    if (origin && getAllowedCorsOrigins().includes(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type,X-Requested-With');
+      res.setHeader('Vary', 'Origin');
+      if (req.method === 'OPTIONS') {
+        res.status(204).end();
+        return;
+      }
+    }
     next();
   });
   app.use(express.json({ limit: '16mb' }));

@@ -379,14 +379,14 @@ const workspaceUpdateSchema = z.object({
 // =============================================================================
 export function mountAuthRoutes(app: express.Express) {
   // Public auth config (never leaks secrets)
-  app.get('/api/auth/config', (_req, res) => {
+  app.get('/api/auth/config', (req, res) => {
     const adminPasscodeSet = Boolean(process.env['ADMIN_BOOTSTRAP_PASSCODE']?.trim());
     res.json({
       googleConfigured: isGoogleOAuthConfigured(),
       smtpConfigured: isSmtpConfigured(),
       needsInitialAdmin: countAdministrators() === 0,
       adminPasscodeRequired: adminPasscodeSet,
-      googleRedirectUri: getGoogleRedirectUri(),
+      googleRedirectUri: getGoogleRedirectUri(req),
       zeroCostMode: true,
     });
   });
@@ -795,12 +795,13 @@ export function mountAuthRoutes(app: express.Express) {
       linkUserId = resolved.user.id;
     }
 
-    const { state, nonce } = createOAuthState(mode, linkUserId);
+    const reqOrigin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+    const { state, nonce } = createOAuthState(mode, linkUserId, reqOrigin);
     res.cookie(STATE_COOKIE_NAME, nonce, getCookieOptions(req, 10 * 60 * 1000, '/auth/callback'));
 
     const params = new URLSearchParams({
       client_id: clientId,
-      redirect_uri: getGoogleRedirectUri(),
+      redirect_uri: getGoogleRedirectUri(req),
       response_type: 'code',
       scope: 'openid email profile',
       state,
@@ -821,7 +822,7 @@ export function mountAuthRoutes(app: express.Express) {
 
     const entry = consumeOAuthState(state, stateNonce);
     if (error || !code || !entry) {
-      res.status(400).type('html').send(renderOAuthCallbackHtml(false, error || 'Invalid or expired OAuth state'));
+      res.status(400).type('html').send(renderOAuthCallbackHtml(false, error || 'Invalid or expired OAuth state', entry?.openerOrigin));
       return;
     }
 
@@ -834,7 +835,7 @@ export function mountAuthRoutes(app: express.Express) {
           client_id: process.env['GOOGLE_CLIENT_ID'] || '',
           client_secret: process.env['GOOGLE_CLIENT_SECRET'] || '',
           code,
-          redirect_uri: getGoogleRedirectUri(),
+          redirect_uri: getGoogleRedirectUri(req),
         }),
       });
 
@@ -868,7 +869,7 @@ export function mountAuthRoutes(app: express.Express) {
           .prepare(`SELECT user_id FROM oauth_accounts WHERE provider = 'google' AND provider_user_id = ?`)
           .get(profile.sub) as { user_id: string } | undefined;
         if (conflict && conflict.user_id !== entry.linkUserId) {
-          res.status(409).type('html').send(renderOAuthCallbackHtml(false, 'This Google account is already linked to another user.'));
+          res.status(409).type('html').send(renderOAuthCallbackHtml(false, 'This Google account is already linked to another user.', entry.openerOrigin));
           return;
         }
         db.prepare(
@@ -882,7 +883,7 @@ export function mountAuthRoutes(app: express.Express) {
           metadata: { email: profile.email.toLowerCase() },
           ipAddress: ip,
         });
-        res.type('html').send(renderOAuthCallbackHtml(true));
+        res.type('html').send(renderOAuthCallbackHtml(true, undefined, entry.openerOrigin));
         return;
       }
 
@@ -938,10 +939,10 @@ export function mountAuthRoutes(app: express.Express) {
         suspicious: risk.suspicious,
       });
 
-      res.type('html').send(renderOAuthCallbackHtml(true));
+      res.type('html').send(renderOAuthCallbackHtml(true, undefined, entry.openerOrigin));
     } catch (err) {
       console.error('Google OAuth callback error:', err);
-      res.status(500).type('html').send(renderOAuthCallbackHtml(false, 'Google sign-in failed.'));
+      res.status(500).type('html').send(renderOAuthCallbackHtml(false, 'Google sign-in failed.', entry.openerOrigin));
     }
   });
 

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import type { Request } from 'express';
 
 const STATE_TTL_MS = 10 * 60 * 1000;
 const MAX_PENDING_STATES = 1000;
@@ -7,6 +8,7 @@ interface PendingStateEntry {
   nonceHash: string;
   mode: 'login' | 'link';
   linkUserId?: string;
+  openerOrigin?: string;
   expiresAt: number;
 }
 
@@ -19,21 +21,51 @@ const pendingStates = (globalStore.__nexusOauthPendingStates ??= new Map());
 export const STATE_COOKIE_NAME = 'oauth_state_nonce';
 export const SESSION_COOKIE_NAME = 'nexus_session';
 
-export function getAppUrl(): string {
-  const raw = process.env['APP_URL'] || 'http://localhost:3000';
-  return raw.replace(/\/+$/, '');
+export function getAllowedCorsOrigins(): string[] {
+  const raw = process.env['CORS_ORIGIN'] || process.env['FRONTEND_URL'] || '';
+  return raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => /^https?:\/\//i.test(s))
+    .map((s) => {
+      try {
+        return new URL(s).origin;
+      } catch {
+        return '';
+      }
+    })
+    .filter(Boolean);
 }
 
-export function getExpectedOrigin(): string {
+export function getAppUrl(req?: Request): string {
+  const raw = (process.env['APP_URL'] || '').trim();
+  if (/^https?:\/\//i.test(raw) && !raw.includes('MY_APP_URL')) {
+    return raw.replace(/\/+$/, '');
+  }
+  if (req) {
+    const protoHeader = req.headers['x-forwarded-proto'];
+    const proto = typeof protoHeader === 'string' && protoHeader.trim()
+      ? protoHeader.split(',')[0].trim()
+      : req.protocol || 'http';
+    const hostHeader = req.headers['x-forwarded-host'] || req.headers['host'];
+    const host = typeof hostHeader === 'string' && hostHeader.trim()
+      ? hostHeader.split(',')[0].trim()
+      : 'localhost:3000';
+    return `${proto}://${host}`.replace(/\/+$/, '');
+  }
+  return 'http://localhost:3000';
+}
+
+export function getExpectedOrigin(req?: Request): string {
   try {
-    return new URL(getAppUrl()).origin;
+    return new URL(getAppUrl(req)).origin;
   } catch {
     return 'http://localhost:3000';
   }
 }
 
-export function getGoogleRedirectUri(): string {
-  return `${getAppUrl()}/auth/callback`;
+export function getGoogleRedirectUri(req?: Request): string {
+  return `${getAppUrl(req)}/auth/callback`;
 }
 
 export function isGoogleOAuthConfigured(): boolean {
@@ -44,7 +76,11 @@ function sha256Hex(value: string): string {
   return crypto.createHash('sha256').update(value, 'utf8').digest('hex');
 }
 
-export function createOAuthState(mode: 'login' | 'link' = 'login', linkUserId?: string): { state: string; nonce: string } {
+export function createOAuthState(
+  mode: 'login' | 'link' = 'login',
+  linkUserId?: string,
+  openerOrigin?: string
+): { state: string; nonce: string } {
   const now = Date.now();
   for (const [key, entry] of pendingStates.entries()) {
     if (entry.expiresAt <= now) pendingStates.delete(key);
@@ -60,6 +96,7 @@ export function createOAuthState(mode: 'login' | 'link' = 'login', linkUserId?: 
     nonceHash: sha256Hex(nonce),
     mode,
     linkUserId,
+    openerOrigin,
     expiresAt: now + STATE_TTL_MS,
   });
   return { state, nonce };
@@ -83,12 +120,17 @@ export function consumeOAuthState(
   return ok ? entry : null;
 }
 
-export function isAllowedRequestOrigin(reqOrigin: string | undefined, hostHeader: string | undefined, forwardedHost: string | undefined, xRequestedWith: string | undefined): boolean {
-  // Custom same-origin header allowed for JS clients
+export function isAllowedRequestOrigin(
+  reqOrigin: string | undefined,
+  hostHeader: string | undefined,
+  forwardedHost: string | undefined,
+  xRequestedWith: string | undefined
+): boolean {
+  // Custom same-origin header allowed when no Origin is attached (e.g. non-browser CLI/same-origin)
   if (xRequestedWith === 'NEXUS-AI' && !reqOrigin) return true;
   if (!reqOrigin) return false;
   if (reqOrigin === getExpectedOrigin()) return true;
-  // Local dev fallback when testing on localhost/127.0.0.1
+  if (getAllowedCorsOrigins().includes(reqOrigin)) return true;
   try {
     const originHost = new URL(reqOrigin).host;
     const expectedHost = forwardedHost?.split(',')[0]?.trim() || hostHeader?.trim() || '';
@@ -99,11 +141,24 @@ export function isAllowedRequestOrigin(reqOrigin: string | undefined, hostHeader
   return false;
 }
 
-export function renderOAuthCallbackHtml(success: boolean, errorMessage?: string): string {
+export function renderOAuthCallbackHtml(
+  success: boolean,
+  errorMessage?: string,
+  targetOrigin?: string
+): string {
   const payload = success
     ? { type: 'OAUTH_AUTH_SUCCESS' }
     : { type: 'OAUTH_AUTH_ERROR', error: errorMessage || 'Google authentication failed' };
   const safeJson = JSON.stringify(payload).replace(/</g, '\\u003c');
+  const allowedTargets = new Set([getExpectedOrigin(), ...getAllowedCorsOrigins()]);
+  const validatedTarget =
+    targetOrigin && allowedTargets.has(targetOrigin) ? targetOrigin : null;
+  const safeTargetLiteral = validatedTarget
+    ? JSON.stringify(validatedTarget).replace(/</g, '\\u003c')
+    : 'window.location.origin';
+  const fallbackRedirect = validatedTarget
+    ? JSON.stringify(`${validatedTarget}/#/account`).replace(/</g, '\\u003c')
+    : "'/#/account'";
   const statusText = success
     ? 'Google authentication successful. This window will close automatically.'
     : 'Google authentication failed. You can close this window and try again.';
@@ -119,10 +174,10 @@ export function renderOAuthCallbackHtml(success: boolean, errorMessage?: string)
       (function () {
         var msg = ${safeJson};
         if (window.opener) {
-          window.opener.postMessage(msg, window.location.origin);
+          window.opener.postMessage(msg, ${safeTargetLiteral});
           window.close();
         } else {
-          window.location.href = '/#/account';
+          window.location.href = ${fallbackRedirect};
         }
       })();
     </script>

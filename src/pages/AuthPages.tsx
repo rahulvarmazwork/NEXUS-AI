@@ -12,6 +12,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { apiFetch, useAuth } from '../context/AuthContext';
+import { readApiJson } from '../utils/apiBase';
 import { useNexus } from '../context/NexusContext';
 
 type AuthMode = 'login' | 'register' | 'forgot' | 'reset' | 'verify' | 'bootstrap';
@@ -81,7 +82,7 @@ function GoogleButton({
   onResult: (ok: boolean, error?: string) => void;
   label?: string;
 }) {
-  const { authConfig, openGoogleOAuthPopup } = useAuth();
+  const { authConfig, backendAvailable, openGoogleOAuthPopup } = useAuth();
   const [busy, setBusy] = useState(false);
 
   const handleClick = async () => {
@@ -107,10 +108,17 @@ function GoogleButton({
         </svg>
         <span>{busy ? 'Opening Google Sign-In…' : label}</span>
       </button>
-      {authConfig && !authConfig.googleConfigured && (
-        <p className="text-[11px] text-slate-300 text-center">
-          Google sign-in is optional and not connected yet. You can use email and password right away.
+      {!backendAvailable ? (
+        <p className="text-[11px] text-amber-200/90 text-center">
+          Google Sign-In requires connecting your Node.js backend (<code className="font-mono">VITE_API_BASE_URL</code>).
         </p>
+      ) : (
+        authConfig &&
+        !authConfig.googleConfigured && (
+          <p className="text-[11px] text-slate-300 text-center">
+            Google sign-in is optional and not connected yet. You can use email and password right away.
+          </p>
+        )
       )}
     </div>
   );
@@ -183,10 +191,10 @@ export function AuthPage({ mode, tokenParam }: { mode: AuthMode; tokenParam?: st
           method: 'POST',
           body: JSON.stringify({ token: tokenParam }),
         });
-        const data = (await resp.json()) as { error?: string; message?: string };
-        if (!resp.ok) setError(data.error || 'Verification failed.');
+        const parsed = await readApiJson<{ error?: string; message?: string }>(resp);
+        if (!parsed.ok) setError(parsed.error || 'Verification failed.');
         else {
-          setSuccessMsg(data.message || 'Email verified!');
+          setSuccessMsg(parsed.data.message || 'Email verified!');
           await refreshAuth();
         }
       } catch {
@@ -206,16 +214,17 @@ export function AuthPage({ mode, tokenParam }: { mode: AuthMode; tokenParam?: st
         method: 'POST',
         body: JSON.stringify({ email, password }),
       });
-      const data = (await resp.json()) as {
+      const parsed = await readApiJson<{
         error?: string;
         mfaRequired?: boolean;
         challengeToken?: string;
         suspiciousAlert?: string | null;
-      };
-      if (!resp.ok) {
-        setError(data.error || 'Invalid email or password.');
+      }>(resp);
+      if (!parsed.ok) {
+        setError(parsed.error || 'Invalid email or password.');
         return;
       }
+      const data = parsed.data;
       if (data.mfaRequired && data.challengeToken) {
         setMfaChallengeToken(data.challengeToken);
         return;
@@ -244,13 +253,13 @@ export function AuthPage({ mode, tokenParam }: { mode: AuthMode; tokenParam?: st
         method: 'POST',
         body: JSON.stringify({ challengeToken: mfaChallengeToken, code: mfaCode }),
       });
-      const data = (await resp.json()) as { error?: string; usedBackupCode?: boolean };
-      if (!resp.ok) {
-        setError(data.error || 'Invalid MFA code.');
+      const parsed = await readApiJson<{ error?: string; usedBackupCode?: boolean }>(resp);
+      if (!parsed.ok) {
+        setError(parsed.error || 'Invalid MFA code.');
         return;
       }
       await refreshAuth();
-      notify(data.usedBackupCode ? 'Signed in using a backup recovery code.' : 'Signed in with two-factor authentication.');
+      notify(parsed.data.usedBackupCode ? 'Signed in using a backup recovery code.' : 'Signed in with two-factor authentication.');
       navigate('/account');
     } catch {
       setError('Network error while verifying code.');
@@ -280,18 +289,18 @@ export function AuthPage({ mode, tokenParam }: { mode: AuthMode; tokenParam?: st
           businessCategory,
         }),
       });
-      const data = (await resp.json()) as {
+      const parsed = await readApiJson<{
         error?: string;
         previewVerificationToken?: string;
-      };
-      if (!resp.ok) {
-        setError(data.error || 'Registration failed.');
+      }>(resp);
+      if (!parsed.ok) {
+        setError(parsed.error || 'Registration failed.');
         return;
       }
       await refreshAuth();
       await refreshConfig();
-      if (data.previewVerificationToken) {
-        setPreviewToken(data.previewVerificationToken);
+      if (parsed.data.previewVerificationToken) {
+        setPreviewToken(parsed.data.previewVerificationToken);
         setSuccessMsg('Account created! In zero-cost preview mode (no SMTP configured), click below to verify your email address.');
       } else {
         setSuccessMsg('Account created! Check your email inbox to verify your address.');
@@ -317,9 +326,9 @@ export function AuthPage({ mode, tokenParam }: { mode: AuthMode; tokenParam?: st
         method: 'POST',
         body: JSON.stringify({ fullName, email, password, bootstrapPasscode }),
       });
-      const data = (await resp.json()) as { error?: string };
-      if (!resp.ok) {
-        setError(data.error || 'Could not claim administrator account.');
+      const parsed = await readApiJson<{ error?: string }>(resp);
+      if (!parsed.ok) {
+        setError(parsed.error || 'Could not claim administrator account.');
         return;
       }
       await refreshAuth();
@@ -343,13 +352,13 @@ export function AuthPage({ mode, tokenParam }: { mode: AuthMode; tokenParam?: st
         method: 'POST',
         body: JSON.stringify({ email }),
       });
-      const data = (await resp.json()) as { error?: string; message?: string; previewResetToken?: string };
-      if (!resp.ok) {
-        setError(data.error || 'Could not process request.');
+      const parsed = await readApiJson<{ error?: string; message?: string; previewResetToken?: string }>(resp);
+      if (!parsed.ok) {
+        setError(parsed.error || 'Could not process request.');
         return;
       }
-      setSuccessMsg(data.message || 'If an account matches that email, a reset link has been prepared.');
-      if (data.previewResetToken) setPreviewToken(data.previewResetToken);
+      setSuccessMsg(parsed.data.message || 'If an account matches that email, a reset link has been prepared.');
+      if (parsed.data.previewResetToken) setPreviewToken(parsed.data.previewResetToken);
     } catch {
       setError('Network error.');
     } finally {
@@ -370,12 +379,12 @@ export function AuthPage({ mode, tokenParam }: { mode: AuthMode; tokenParam?: st
         method: 'POST',
         body: JSON.stringify({ token: tokenInput, newPassword: password }),
       });
-      const data = (await resp.json()) as { error?: string; message?: string };
-      if (!resp.ok) {
-        setError(data.error || 'Could not reset password.');
+      const parsed = await readApiJson<{ error?: string; message?: string }>(resp);
+      if (!parsed.ok) {
+        setError(parsed.error || 'Could not reset password.');
         return;
       }
-      setSuccessMsg(data.message || 'Password updated. You may now sign in.');
+      setSuccessMsg(parsed.data.message || 'Password updated. You may now sign in.');
       await refreshAuth();
     } catch {
       setError('Network error.');

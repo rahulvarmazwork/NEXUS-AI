@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { apiUrl } from '../utils/apiBase';
+import { apiUrl, getApiOrigin, readApiJson } from '../utils/apiBase';
 
 export type AppRole =
   | 'visitor'
@@ -110,20 +110,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshAuth = useCallback(async () => {
     try {
       const resp = await apiFetch('/api/auth/me');
-      if (!resp.ok) {
+      const parsed = await readApiJson<{
+        authenticated: boolean;
+        user: AuthUser | null;
+        currentSessionId?: string;
+        connectedProviders?: ConnectedProvider[];
+        suspiciousEvents7d?: number;
+      }>(resp);
+      if (!parsed.ok) {
+        if (parsed.isHtmlFallback) setBackendAvailable(false);
         setUser(null);
         setConnectedProviders([]);
         setCurrentSessionId(null);
         setSuspiciousEvents7d(0);
         return;
       }
-      const data = (await resp.json()) as {
-        authenticated: boolean;
-        user: AuthUser | null;
-        currentSessionId?: string;
-        connectedProviders?: ConnectedProvider[];
-        suspiciousEvents7d?: number;
-      };
+      const data = parsed.data;
       if (data.authenticated && data.user) {
         setUser(data.user);
         setCurrentSessionId(data.currentSessionId ?? null);
@@ -165,17 +167,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const openGoogleOAuthPopup = useCallback(
     async (mode: 'login' | 'link'): Promise<{ ok: boolean; error?: string }> => {
+      if (!backendAvailable) {
+        return {
+          ok: false,
+          error:
+            'Google Sign-In requires the Node.js auth backend (server.ts). This static Netlify deploy does not have VITE_API_BASE_URL configured.',
+        };
+      }
       try {
         const resp = await apiFetch(`/api/auth/google/url?mode=${mode}`);
-        const json = (await resp.json()) as { url?: string; error?: string };
-        if (!resp.ok || !json.url) {
-          return { ok: false, error: json.error || 'Google OAuth is not configured yet.' };
+        const parsed = await readApiJson<{ url?: string; error?: string }>(resp);
+        if (!parsed.ok || !parsed.data.url) {
+          if (!parsed.ok && parsed.isHtmlFallback) setBackendAvailable(false);
+          return {
+            ok: false,
+            error: !parsed.ok ? parsed.error : 'Google OAuth is not configured yet.',
+          };
         }
 
-        const popup = window.open(json.url, 'nexus_google_oauth', 'width=560,height=680');
+        const popup = window.open(parsed.data.url, 'nexus_google_oauth', 'width=560,height=680');
         if (!popup) {
           return { ok: false, error: 'Popup blocked by browser. Please allow popups for this site.' };
         }
+
+        const allowedOrigins = new Set([window.location.origin, getApiOrigin()]);
 
         return await new Promise<{ ok: boolean; error?: string }>((resolve) => {
           let settled = false;
@@ -188,7 +203,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           };
 
           const onMessage = async (event: MessageEvent) => {
-            if (event.origin !== window.location.origin) return;
+            if (!allowedOrigins.has(event.origin)) return;
             if (event.source !== popup) return;
             if (event.data?.type === 'OAUTH_AUTH_SUCCESS') {
               await refreshAuth();
@@ -210,7 +225,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: err instanceof Error ? err.message : 'Google OAuth failed.' };
       }
     },
-    [refreshAuth, refreshConfig]
+    [backendAvailable, refreshAuth, refreshConfig]
   );
 
   return (
