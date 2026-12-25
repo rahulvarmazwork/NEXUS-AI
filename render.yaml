@@ -1,0 +1,26 @@
+# =============================================================================
+# NEXUS AI — Render Blueprint (Free Tier)
+# Deploy: Render Dashboard → New → Blueprint → connect this repo.
+# =============================================================================
+services:
+  - type: web
+    name: nexus-ai
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: AI_PROVIDER
+        value: ollama
+      - key: ALLOW_PAID_CLOUD_AI
+        value: "false"
+      - key: AUTH_DB_PATH
+        value: ./data/nexus_auth.db
+      - key: UPLOAD_STORAGE_DIR
+        value: ./local_uploads
