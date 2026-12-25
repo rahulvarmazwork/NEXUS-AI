@@ -134,6 +134,7 @@ function encodeICO(images) {
 // ---- Generate ----
 const jobs = [
   { file: 'logo.png', size: 512, ss: 4 },
+  { file: 'favicon-32x32.png', size: 32, ss: 8 },
   { file: 'apple-touch-icon.png', size: 180, ss: 4 },
 ];
 for (const j of jobs) {
