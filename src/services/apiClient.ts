@@ -78,7 +78,8 @@ export async function postJsonWithFallback<T>(
   try {
     const resp = await fetch(apiUrl(path), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'NEXUS-AI' },
       body: JSON.stringify(body),
     });
     const rawText = await resp.text();

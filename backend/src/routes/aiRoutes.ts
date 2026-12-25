@@ -1,4 +1,5 @@
 import type express from 'express';
+import { requireAuth, requireCsrfOrigin } from '../middleware/authMiddleware.ts';
 import {
   analyzeMarketQuestion,
   analyzeTenderDocument,
@@ -8,7 +9,7 @@ import {
 } from '../../../ai-engine/services/aiOrchestrator.ts';
 
 export function mountAiRoutes(app: express.Express) {
-  app.post('/api/v1/documents/analyze', async (req, res) => {
+  app.post('/api/v1/documents/analyze', requireCsrfOrigin, requireAuth, async (req, res) => {
     try {
       const { documentText, pdfBase64, fileName } = req.body ?? {};
       if (!documentText?.trim() && !pdfBase64) {
@@ -41,7 +42,7 @@ export function mountAiRoutes(app: express.Express) {
     }
   });
 
-  app.post('/api/v1/assistant/query', async (req, res) => {
+  app.post('/api/v1/assistant/query', requireCsrfOrigin, requireAuth, async (req, res) => {
     try {
       const { question, documentText, pdfBase64 } = req.body ?? {};
       if (!question?.trim()) {
@@ -73,7 +74,7 @@ export function mountAiRoutes(app: express.Express) {
     }
   });
 
-  app.post('/api/v1/eligibility/review', async (req, res) => {
+  app.post('/api/v1/eligibility/review', requireCsrfOrigin, requireAuth, async (req, res) => {
     try {
       const { tenderTitle, authority, profile, clauseResults } = req.body ?? {};
       if (!tenderTitle || !profile || !Array.isArray(clauseResults)) {
@@ -98,7 +99,7 @@ export function mountAiRoutes(app: express.Express) {
     }
   });
 
-  app.post('/api/v1/trader/ask', async (req, res) => {
+  app.post('/api/v1/trader/ask', requireCsrfOrigin, requireAuth, async (req, res) => {
     try {
       const { question, primaryContext, compareContext } = req.body ?? {};
       if (!question?.trim() || !primaryContext) {
@@ -122,7 +123,7 @@ export function mountAiRoutes(app: express.Express) {
     }
   });
 
-  app.post('/api/v1/trader/news-summary', async (req, res) => {
+  app.post('/api/v1/trader/news-summary', requireCsrfOrigin, requireAuth, async (req, res) => {
     try {
       const { headline, companyName, category, summary, source, timestamp, verification } = req.body ?? {};
       if (!headline || !companyName) {
