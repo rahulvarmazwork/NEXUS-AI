@@ -15,6 +15,7 @@ import { apiFetch, useAuth } from '../../context/AuthContext';
 import { readApiJson } from '../../services/apiClient';
 import { useNexus } from '../../context/NexusContext';
 import { ContinueWithGoogleButton } from '../../components/auth/ContinueWithGoogleButton';
+import { BrandMark } from '../../components/common/BrandMark';
 
 type AuthMode = 'login' | 'register' | 'forgot' | 'reset' | 'verify' | 'bootstrap';
 
@@ -45,10 +46,7 @@ function AuthShell({
           onClick={() => navigate('/')}
           className="flex items-center gap-2 cursor-pointer"
         >
-          <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-            <rect width="28" height="28" rx="7" fill="#F28C28" />
-            <path d="M7 20V8L14 16L21 8V20" stroke="#14213D" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <BrandMark size={26} />
           <span className="font-display text-base font-bold tracking-tight text-white">NEXUS AI</span>
         </button>
       </div>

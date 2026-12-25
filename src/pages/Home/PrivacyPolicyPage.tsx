@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowLeft, Cookie, Lock, ShieldCheck, Database } from 'lucide-react';
 import { useNexus } from '../../context/NexusContext';
+import { BrandMark } from '../../components/common/BrandMark';
 
 const SECTIONS = [
   {
@@ -57,9 +58,7 @@ export function PrivacyPolicyPage() {
             onClick={() => navigate('/')}
             className="flex items-center gap-2 cursor-pointer"
           >
-            <span className="w-7 h-7 rounded-lg bg-[#0F5C45] text-white font-display font-bold text-xs flex items-center justify-center">
-              NX
-            </span>
+            <BrandMark size={28} />
             <span className="font-display font-bold text-[#14213D] tracking-tight text-sm sm:text-base">
               NEXUS AI
             </span>

@@ -26,6 +26,7 @@ import { useAuth } from '../../context/AuthContext';
 import { NATIONAL_SOURCES, STATE_SOURCES } from '../../data/sourcesRegistry';
 import { formatCrore } from '../../utils/formatters';
 import { LiveClock } from '../../components/common/LiveClock';
+import { BrandMark } from '../../components/common/BrandMark';
 import { ContinueWithGoogleButton } from '../../components/auth/ContinueWithGoogleButton';
 import { AnimatedNumber, RevealSection } from '../../components/common/MotionPrimitives';
 
@@ -134,10 +135,7 @@ export function LandingPage() {
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             className="flex items-center gap-2.5 cursor-pointer shrink-0 whitespace-nowrap"
           >
-            <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true" className="shrink-0">
-              <rect width="28" height="28" rx="8" fill="#F28C28" />
-              <path d="M8.5 19V9L14 15.5L19.5 9V19" stroke="#14213D" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <BrandMark size={28} />
             <span className="font-display text-lg font-bold tracking-tight text-white">
               NEXUS AI
             </span>
@@ -657,10 +655,7 @@ export function LandingPage() {
       <footer className="bg-[#14213D] text-white/75">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
           <div className="flex items-center gap-2.5">
-            <svg width="22" height="22" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-              <rect width="28" height="28" rx="7" fill="#F28C28" />
-              <path d="M8.5 19V9L14 15.5L19.5 9V19" stroke="#14213D" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <BrandMark size={22} />
             <span className="font-display font-semibold text-white">NEXUS AI</span>
             <span className="text-white/50">· Government Tender Intelligence</span>
           </div>

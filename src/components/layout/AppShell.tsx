@@ -47,6 +47,7 @@ import { TRADER_INSTRUMENTS } from '../../data/traderData';
 import { useAuth, ROLE_LABELS, type AppRole } from '../../context/AuthContext';
 import { useNexus } from '../../context/NexusContext';
 import { LiveClock } from '../common/LiveClock';
+import { BrandMark } from '../common/BrandMark';
 import type { WorkspaceRole } from '../../types';
 
 interface NavItem {
@@ -252,12 +253,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setProfileMenuOpen(false);
   };
 
-  const renderBrandMark = () => (
-    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true" className="shrink-0">
-      <rect width="28" height="28" rx="8" fill="#F28C28" />
-      <path d="M8.5 19V9L14 15.5L19.5 9V19" stroke="#14213D" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
+  const renderBrandMark = () => <BrandMark size={28} />;
 
   const renderNavContent = (collapsed = false) => (
     <nav className={`flex-1 overflow-y-auto py-4 space-y-5 ${collapsed ? 'px-2' : 'px-3'}`} aria-label="Primary Navigation">
