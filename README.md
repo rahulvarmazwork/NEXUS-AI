@@ -1,4 +1,4 @@
-# 🛰️ NEXUS AI
+# NEXUS AI
 
 ### Government Tender & Market Intelligence Platform
 
@@ -15,146 +15,89 @@
 
 ---
 
-## ✨ What it does
+## What it does
 
 | Domain | Capabilities |
 | --- | --- |
-| **🧾 Tenders & Procurement** | Tender explorer, opportunity radar, RFQ inbox, quotations, projects, clause-level eligibility checks, document Q&A assistant |
-| **🏢 Companies & Suppliers** | Company profiles, supplier network mapping, bill-of-materials intelligence, impact graph |
-| **📈 Trader Terminal** | Candlestick charts, technical indicators (EMA, RSI), FII/DII flows, F&O analytics, risk calculator, scanner & news, AI trading assistant, portfolio journal |
-| **🔬 Analytics Lab** | Forecast lab, market impact analysis, risk simulations |
-| **⭐ Watchlist** | Personalized tender/company watchlists and alerts |
-| **🤖 AI Engine** | Tender document extraction, cited Q&A, eligibility reviews, market analysis, news summaries — via local Ollama or a deterministic ₹0 fallback |
-| **🔐 Accounts & Security** | Email/password auth, TOTP MFA + backup codes, session management, login anomaly detection, role-based access (individual / business supplier / administrator) |
+| **Tenders & Procurement** | Tender explorer, opportunity radar, RFQ inbox, quotations, projects, clause-level eligibility checks, document Q&A assistant |
+| **Companies & Suppliers** | Company profiles, supplier network mapping, bill-of-materials intelligence, impact graph |
+| **Trader Terminal** | Candlestick charts, technical indicators (EMA, RSI), FII/DII flows, F&O analytics, risk calculator, scanner & news, AI trading assistant, portfolio journal |
+| **Analytics Lab** | Forecast lab, market impact analysis, risk simulations |
+| **Watchlist** | Personalized tender/company watchlists and alerts |
+| **AI Engine** | Tender document extraction, cited Q&A, eligibility reviews, market analysis, news summaries — via local Ollama or a deterministic ₹0 fallback |
+| **Accounts & Security** | Email/password auth, TOTP MFA + backup codes, session management, login anomaly detection, role-based access (individual / business supplier / administrator) |
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
-```mermaid
-flowchart TB
-    subgraph Client["🖥️ Browser (React 19 SPA)"]
-        UI["Pages & Components<br/>(Tailwind CSS v4)"]
-        AC["AuthContext / NexusContext"]
-        API["apiClient.ts<br/>apiUrl() · readApiJson()"]
-        FB["aiFallbackService.ts<br/>(static demo mode)"]
-        UI --> AC --> API
-        API -->|"/api/* same-origin"| SRV
-        API -.->|"backend unreachable"| FB
-    end
+```
+ Browser (React 19 SPA)
+ ┌──────────────────────────────────────────────┐
+ │ Pages & Components (Tailwind CSS v4)          │
+ │ AuthContext / NexusContext  (state)           │
+ │ apiClient.ts  →  apiUrl() / readApiJson()     │
+ │ aiFallbackService.ts  (static demo mode)      │
+ └──────────────────┬───────────────────────────┘
+                    │  /api/*  (same origin, cookie session)
+                    ▼
+ server.ts — Express 4 on Node 22
+ ┌──────────────────────────────────────────────┐
+ │ Middleware: security headers · auth · CSRF    │
+ │ Routes: auth · account · admin · ai ·         │
+ │         workspace · health                    │
+ │ Services: session · security (scrypt/TOTP) ·  │
+ │           oauth · mailer                      │
+ │ SQLite (node:sqlite) → data/nexus_auth.db     │
+ │ local_uploads/  (UPLOAD_STORAGE_DIR)          │
+ └──────────────────┬───────────────────────────┘
+                    ▼
+ ai-engine/
+   tenderExtractor · documentQa (RAG) · marketAnalyzer
+        └──► aiOrchestrator ──► Ollama (llama3.2:3b, local, ₹0)
+                              └──► deterministic fallback (₹0)
 
-    subgraph Server["⚙️ server.ts — Express 4 (Node 22)"]
-        MW["Middleware<br/>securityHeaders · auth · CSRF origin check"]
-        RT["Routes<br/>auth · account · admin · ai · workspace · health"]
-        SV["Services<br/>session · security (scrypt/TOTP) · oauth · mailer"]
-        DB[("SQLite<br/>node:sqlite<br/>data/nexus_auth.db")]
-        MW --> RT --> SV --> DB
-    end
-
-    subgraph AI["🧠 ai-engine/"]
-        OLL["ollamaClient.ts<br/>LLM provider (₹0 local)"]
-        EXT["tenderExtractor.ts<br/>document-processing"]
-        QA["documentQa.ts<br/>RAG Q&A"]
-        MKT["marketAnalyzer.ts"]
-        ORCH["aiOrchestrator.ts"]
-        OLL --> ORCH
-        EXT --> ORCH
-        QA --> ORCH
-        MKT --> ORCH
-    end
-
-    UP["📁 local_uploads/<br/>UPLOAD_STORAGE_DIR"]
-
-    RT --> AI
-    SV --> UP
-    RT -->|"/auth/callback"| GOOGLE["🔑 Google OAuth 2.0"]
+ Optional: Google OAuth 2.0  (/auth/callback)
 ```
 
-### Request lifecycle
+### Request lifecycle (AI analysis)
 
-```mermaid
-sequenceDiagram
-    participant U as User (Browser)
-    participant V as Vite Middleware / Express
-    participant A as ai-engine
-    participant L as Ollama (optional)
-    participant F as Deterministic Fallback
-
-    U->>V: GET /api/ai/tender/analyze (multipart)
-    V->>V: security headers + CSRF origin check + session auth
-    V->>A: aiOrchestrator.analyzeTenderDocument()
-    A->>EXT: extract clauses, EMD, deadlines, eligibility rules
-    alt Ollama reachable & AI_PROVIDER=ollama
-        A->>L: chat completion (llama3.2:3b)
-        L-->>A: structured JSON
-    else Ollama down / static demo mode
-        A->>F: extractive parser + cited chunks
-        F-->>A: deterministic result (₹0)
-    end
-    A-->>V: JSON with citations & disclaimers
-    V-->>U: 200 OK
+```
+User ──► POST /api/ai/tender/analyze (file upload)
+          │
+          ▼
+Express: security headers → CSRF origin check → session auth
+          │
+          ▼
+aiOrchestrator.analyzeTenderDocument()
+          │
+          ├── tenderExtractor: clauses, EMD, deadlines, eligibility rules
+          ├── documentQa: chunk → retrieve → cite
+          └── marketAnalyzer: comparables, ratios, flows
+          │
+          ▼
+   LLM available? ──yes──► Ollama chat completion ──► structured JSON
+        │
+        └──no──► rule-based fallback (extractive, cited, ₹0)
+          │
+          ▼
+   JSON response: answer + citations + risk flags + disclaimers
 ```
 
 ---
 
-## 🧩 Component map — frontend (`src/`)
+## Component map — frontend (`src/`)
 
-```mermaid
-mindmap
-  root((NEXUS AI SPA))
-    Shell
-      AppShell layout
-      AppRouter routes
-      LiveClock
-      CookieConsentBanner
-    State
-      AuthContext sessions/MFA/OAuth
-      NexusContext workspace data
-    Auth UI
-      AuthGate
-      ContinueWithGoogleButton
-      AuthPages login/register/MFA
-      AccountPage profile/security/connected accounts
-      WorkspacePage onboarding
-    Tenders
-      TendersPage
-      OpportunitiesPage
-      RfqInboxPage
-      QuotationsPage
-      ProjectsPage
-      EligibilityPage
-      DocumentAssistantPage
-    Companies
-      CompaniesPage
-      SuppliersPage
-      MaterialsPage
-    Trader
-      TraderTerminalPage
-      TraderChartsPage
-      CandlestickChartView
-      FiiDiiPage
-      FnoPage
-      RiskCalculatorPage
-      ScannerAndNewsPage
-      AiTradingAssistantPage
-      PortfolioJournalPage
-    Analytics
-      ForecastLabPage
-      ImpactGraphPage
-    Misc
-      DashboardPage
-      PersonalPages watchlist
-      AdminPages / AdminUsersPage
-      LandingPage / PrivacyPolicyPage
-    Services
-      apiClient HTTP layer
-      aiService
-      aiFallbackService
-    Utils
-      technicals EMA/RSI
-      riskCalculator
-      formatters
-```
+- **Shell & routing** — `App.tsx`, `routes/AppRouter.tsx`, `components/layout/AppShell.tsx`, `components/common/` (`LiveClock`, `CookieConsentBanner`, `MotionPrimitives`, `Primitives`)
+- **State** — `context/AuthContext.tsx` (sessions, MFA, OAuth popup), `context/NexusContext.tsx` (workspace data)
+- **Auth UI** — `components/auth/AuthGate.tsx`, `ContinueWithGoogleButton.tsx`, `pages/Authentication/AuthPages.tsx` (login/register/MFA), `AccountPage.tsx` (profile, security, connected accounts), `WorkspacePage.tsx` (onboarding)
+- **Tenders** — `pages/Tenders/`: `TendersPage`, `OpportunitiesPage`, `RfqInboxPage`, `QuotationsPage`, `ProjectsPage`, `EligibilityPage`, `DocumentAssistantPage`
+- **Companies** — `pages/Companies/`: `CompaniesPage`, `SuppliersPage`, `MaterialsPage`
+- **Trader** — `pages/Trader/`: `TraderTerminalPage`, `TraderChartsPage`, `components/charts/CandlestickChartView`, `FiiDiiPage`, `FnoPage`, `RiskCalculatorPage`, `ScannerAndNewsPage`, `AiTradingAssistantPage`, `PortfolioJournalPage`
+- **Analytics** — `pages/Analytics/`: `ForecastLabPage`, `ImpactGraphPage`
+- **Other** — `pages/Dashboard/DashboardPage.tsx`, `pages/Watchlist/PersonalPages.tsx`, `pages/Settings/` (admin pages), `pages/Home/` (landing, privacy)
+- **Services** — `services/apiClient.ts` (HTTP layer), `aiService.ts`, `aiFallbackService.ts` (browser-side demo fallback)
+- **Utils** — `utils/technicals.ts` (EMA/RSI), `riskCalculator.ts`, `formatters.ts`
 
 ### Backend modules (`backend/src/`)
 
@@ -167,26 +110,31 @@ mindmap
 
 ### AI engine pipeline (`ai-engine/`)
 
-```mermaid
-flowchart LR
-    DOC["Tender PDF / text<br/>(local_uploads)"] --> EXT["tenderExtractor<br/>clauses · EMD · deadlines · eligibility"]
-    DOC --> QA["documentQa<br/>chunk → retrieve → cite"]
-    Q["User question"] --> QA
-    EXT --> ORCH["aiOrchestrator"]
-    QA --> ORCH
-    MKT["marketAnalyzer<br/>comparables · ratios · flows"] --> ORCH
-    ORCH --> LLM{"LLM available?"}
-    LLM -->|"yes"| OLL["Ollama llama3.2:3b"]
-    LLM -->|"no"| FB["Rule-based fallback<br/>(extractive · cited · ₹0)"]
-    OLL --> OUT["JSON: answer + citations + risk flags"]
-    FB --> OUT
+```
+ Tender PDF / text (local_uploads)
+        │
+        ├──► tenderExtractor ──► clauses · EMD · deadlines · eligibility
+        └──► documentQa ──────► chunk → retrieve → cite
+                                    ▲
+                              user question
+                                    │
+ marketAnalyzer ──► comparables · ratios · flows
+        │
+        ▼
+   aiOrchestrator
+        │
+        ▼
+   LLM available? ──yes──► Ollama llama3.2:3b ──┐
+        │                                     ▼
+        └──no──► rule-based fallback ──► JSON: answer + citations + risk flags
+        (extractive · cited · ₹0)
 ```
 
 **Zero-cost guarantee:** paid cloud AI stays disabled unless *both* `AI_PROVIDER="gemini"` and `ALLOW_PAID_CLOUD_AI="true"` are set. Everything else runs on local SQLite, local disk, and local Ollama (or the deterministic fallback).
 
 ---
 
-## 🔐 Security model
+## Security model
 
 - **Passwords:** scrypt hashing with per-user salt — never plaintext, never logged
 - **Sessions:** opaque tokens, `httpOnly`/`SameSite` cookies, 7-day TTL, per-device session list + revoke
@@ -200,7 +148,7 @@ flowchart LR
 
 ---
 
-## 🚀 Quick start
+## Quick start
 
 ```bash
 npm install
@@ -227,7 +175,7 @@ docker compose up -d                      # local PostgreSQL (optional)
 
 ---
 
-## ⚙️ Configuration (`.env`)
+## Configuration (`.env`)
 
 | Variable | Purpose |
 | --- | --- |
@@ -245,7 +193,7 @@ Full reference: [`docs/ENVIRONMENT_VARIABLES.md`](docs/ENVIRONMENT_VARIABLES.md)
 
 ---
 
-## 📚 Documentation
+## Documentation
 
 | Guide | Contents |
 | --- | --- |
@@ -260,7 +208,7 @@ Full reference: [`docs/ENVIRONMENT_VARIABLES.md`](docs/ENVIRONMENT_VARIABLES.md)
 
 ---
 
-## 🗺️ Roadmap
+## Roadmap
 
 - [ ] GeM / CPPP tender feed connectors with scheduled sync
 - [ ] OCR pipeline for scanned tender PDFs (Tesseract.js, local)
