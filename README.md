@@ -15,6 +15,56 @@
 
 ---
 
+## Tech stack at a glance
+
+### Frontend (what the user sees)
+
+| Thing used | Where it lives | What it does |
+| --- | --- | --- |
+| React 19 + TypeScript | `src/` | Builds every page and component of the app |
+| Vite 8 | `vite.config.ts` | Bundles the frontend fast for dev and production |
+| Tailwind CSS v4 | `src/styles/index.css` | All styling — colors, layout, responsive design |
+| Recharts | `src/components/charts/` | Charts like candlesticks and analytics graphs |
+| Lucide React | throughout `src/` | Icons (search, chart, shield, etc.) |
+| React Router (custom `AppRouter`) | `src/routes/AppRouter.tsx` | Decides which page shows for each URL |
+| `AuthContext` / `NexusContext` | `src/context/` | Remembers who is logged in and the workspace data |
+| `apiClient.ts` | `src/services/apiClient.ts` | The only file that talks to the backend (`/api/*`) |
+| `aiFallbackService.ts` | `src/services/` | Fake-but-smart demo answers when no backend is connected |
+
+### Backend (the server)
+
+| Thing used | Where it lives | What it does |
+| --- | --- | --- |
+| Node.js 22 + Express 4 | `server.ts`, `backend/src/app.ts` | Runs the API and serves the built frontend on port 3000 |
+| `node:sqlite` (built-in) | `backend/src/config/database.ts` | Database — users, sessions, tenders, audit logs. No external DB needed |
+| Cookie sessions | `backend/src/services/sessionService.ts` | Keeps users logged in securely (`httpOnly` cookies) |
+| scrypt + TOTP MFA | `backend/src/services/securityService.ts` | Password hashing and Google-Authenticator-style 2FA |
+| Google OAuth 2.0 | `backend/src/routes/authRoutes.ts`, `services/oauthService.ts` | "Continue with Google" login (optional — button hides if keys aren't set) |
+| Nodemailer | `backend/src/services/mailerService.ts` | Sends verification/password emails via any free SMTP |
+| Base64 document uploads | `backend/src/routes/workspaceRoutes.ts` | Accepts tender docs into `local_uploads/` with sha256 hashing + magic-byte checks |
+
+### AI engine (the brains)
+
+| Thing used | Where it lives | What it does |
+| --- | --- | --- |
+| Ollama (`llama3.2:3b`) | `ai-engine/llm/ollamaClient.ts` | Local LLM — answers questions about tenders for ₹0 |
+| `tenderExtractor` | `ai-engine/document-processing/` | Pulls clauses, EMD amounts, deadlines out of tender docs |
+| `documentQa` | `ai-engine/rag/` | Retrieval Q&A — finds the exact lines in a document to cite |
+| `marketAnalyzer` | `ai-engine/services/` | Compares companies, ratios, FII/DII flows for market questions |
+| `aiOrchestrator` | `ai-engine/services/` | The conductor — routes each AI request to the right tool |
+| Deterministic fallback | `ai-engine/` + `src/services/aiFallbackService.ts` | Rule-based answers when Ollama isn't running — still ₹0 |
+
+### Storage & infra
+
+| Thing | Where | What it does |
+| --- | --- | --- |
+| SQLite file | `data/nexus_auth.db` | All persistent data (auto-created on first run) |
+| Local disk | `local_uploads/` (`UPLOAD_STORAGE_DIR`) | Uploaded tender documents and avatars |
+| Docker Compose | `docker-compose.yml` | Optional local PostgreSQL container |
+| dotenv | `server.ts` line 1 | Loads `.env` config at startup |
+
+---
+
 ## What it does
 
 | Domain | Capabilities |
